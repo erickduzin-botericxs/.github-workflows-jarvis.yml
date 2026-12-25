@@ -46,10 +46,14 @@ jobs:
                   <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
               </queries>
               <application android:label="Jarvis" android:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true">
+                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.ASSIST"/>
+                          <category android:name="android.intent.category.DEFAULT"/>
                       </intent-filter>
                   </activity>
               </application>
@@ -117,6 +121,13 @@ jobs:
                   bola.setOnClickListener(v -> ouvir());
                   site.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW,
                           Uri.parse("https://claude.ai/artifact/HYmwW9AuUqyeW1pYGxBCPC"))));
+                  if (state == null && Intent.ACTION_ASSIST.equals(getIntent().getAction())) ouvir();
+              }
+
+              @Override
+              protected void onNewIntent(Intent novo) {
+                  super.onNewIntent(novo);
+                  if (Intent.ACTION_ASSIST.equals(novo.getAction())) ouvir();
               }
 
               private void ouvir() {
