@@ -1,0 +1,172 @@
+name: APK do Jarvis
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Criar o projeto
+        run: |
+          mkdir -p app/src/main/java/com/jarvis/app
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'Jarvis'
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+              namespace 'com.jarvis.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.jarvis.app'
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <queries>
+                  <package android:name="com.dts.freefireth"/>
+                  <package android:name="com.dts.freefiremax"/>
+                  <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+              </queries>
+              <application android:label="Jarvis" android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/jarvis/app/MainActivity.java <<'EOF'
+          package com.jarvis.app;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.speech.RecognizerIntent;
+          import android.speech.tts.TextToSpeech;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import java.util.ArrayList;
+          import java.util.Locale;
+
+          public class MainActivity extends Activity {
+              private TextToSpeech tts;
+              private TextView status;
+
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  LinearLayout tela = new LinearLayout(this);
+                  tela.setOrientation(LinearLayout.VERTICAL);
+                  tela.setGravity(Gravity.CENTER);
+                  tela.setBackgroundColor(Color.rgb(2, 10, 20));
+
+                  Button bola = new Button(this);
+                  bola.setText("JARVIS");
+                  bola.setTextSize(34);
+                  bola.setTextColor(Color.WHITE);
+                  GradientDrawable luz = new GradientDrawable();
+                  luz.setShape(GradientDrawable.OVAL);
+                  luz.setColor(Color.rgb(0, 90, 140));
+                  luz.setStroke(14, Color.rgb(39, 200, 255));
+                  bola.setBackground(luz);
+                  int lado = (int) (getResources().getDisplayMetrics().widthPixels * 0.7);
+                  lado = Math.min(lado, getResources().getDisplayMetrics().heightPixels / 2);
+                  tela.addView(bola, new LinearLayout.LayoutParams(lado, lado));
+
+                  status = new TextView(this);
+                  status.setText("Toque na bola e diga: abrir Free Fire");
+                  status.setTextSize(22);
+                  status.setTextColor(Color.WHITE);
+                  status.setGravity(Gravity.CENTER);
+                  status.setPadding(30, 50, 30, 50);
+                  tela.addView(status);
+
+                  Button site = new Button(this);
+                  site.setText("Abrir Jarvis completo");
+                  tela.addView(site, new LinearLayout.LayoutParams(-2, -2));
+                  setContentView(tela);
+
+                  tts = new TextToSpeech(this, r -> {
+                      if (r == TextToSpeech.SUCCESS) tts.setLanguage(new Locale("pt", "BR"));
+                  });
+                  bola.setOnClickListener(v -> ouvir());
+                  site.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW,
+                          Uri.parse("https://claude.ai/artifact/HYmwW9AuUqyeW1pYGxBCPC"))));
+              }
+
+              private void ouvir() {
+                  Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                  i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                  i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+                  try {
+                      startActivityForResult(i, 1);
+                  } catch (Exception e) {
+                      falar("Este aparelho não tem reconhecimento de voz");
+                  }
+              }
+
+              @Override
+              protected void onActivityResult(int pedido, int resultado, Intent dados) {
+                  if (pedido != 1 || resultado != RESULT_OK || dados == null) return;
+                  ArrayList<String> frases = dados.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                  if (frases == null || frases.isEmpty()) return;
+                  String dito = frases.get(0).toLowerCase(Locale.ROOT);
+                  if (!dito.matches(".*(free|fri) ?(fire|fai).*")) {
+                      falar("Eu só sei abrir o Free Fire");
+                      return;
+                  }
+                  Intent jogo = getPackageManager().getLaunchIntentForPackage("com.dts.freefireth");
+                  if (jogo == null) jogo = getPackageManager().getLaunchIntentForPackage("com.dts.freefiremax");
+                  if (jogo == null) {
+                      falar("Não encontrei o Free Fire neste aparelho");
+                      return;
+                  }
+                  falar("Abrindo Free Fire");
+                  startActivity(jogo);
+              }
+
+              private void falar(String texto) {
+                  status.setText(texto);
+                  tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "jarvis");
+              }
+
+              @Override
+              protected void onDestroy() {
+                  tts.shutdown();
+                  super.onDestroy();
+              }
+          }
+          EOF
+      - name: Compilar
+        run: gradle assembleDebug --no-daemon
+      - name: Gerar o link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Jarvis.apk
+          gh release create "v${{ github.run_number }}" Jarvis.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Jarvis"
